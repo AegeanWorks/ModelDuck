@@ -43,6 +43,6 @@
     "bench:gguf": "node benchmarks/gguf-guard-perf.mjs"
   },
   "dependencies": {
-    "node-llama-cpp": "3.22.2"
+    "node-llama-cpp": "3.22.4"
   }
 }
