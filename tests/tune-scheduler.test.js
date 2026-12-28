@@ -308,7 +308,8 @@ test("starting over a restored paused queue is refused", async (t) => {
     readLane: async () => "cpu",
     logger: { warn() {} },
   });
-  make().start({ models: MODELS.slice(0, 1), stages: ["quality"] });
+  const first = make();
+  first.start({ models: MODELS.slice(0, 1), stages: ["quality"] });
   assert.ok(
     await waitFor(() => {
       try {
@@ -323,6 +324,8 @@ test("starting over a restored paused queue is refused", async (t) => {
   const job = await restored.restore();
   assert.equal(job.status, "paused");
   assert.throws(() => restored.start({ models: MODELS.slice(0, 1) }), (error) => error.code === "tune_in_progress");
+  first.cancel();
+  await settle();
 });
 
 test("a model missing from the saved order tunes last, not first", async (t) => {
@@ -338,6 +341,10 @@ test("a model missing from the saved order tunes last, not first", async (t) => 
   await settle();
   assert.ok(spawn.children.length >= 1);
   assert.equal(value(spawn.children[0].args, "--model"), "qwen.gguf", "the model without a saved order position waits its turn");
+  // Stop the queue before deleting its home: the scheduler still owns the
+  // queue file on Windows until the cancel settles.
+  runner.cancel();
+  await settle();
 });
 
 test("a finished queue file is not resurrected", async (t) => {
