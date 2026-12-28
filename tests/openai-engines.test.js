@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
+import path from "node:path";
 import test from "node:test";
 
 import { OpenAICompatBackend, parseOpenAiSpec } from "../src/external-engines.js";
@@ -120,7 +123,15 @@ test("the attached server's version and speed are assessed, and the key is sent 
   assert.match(down.reason, /is the server running/);
 });
 
-test("the tuner uses each installed llama-server variant and each attached server as its own engine", () => {
+test("the tuner uses each installed llama-server variant and each attached server as its own engine", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "duck-engines-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  for (const variant of ["cpu", "vulkan"]) {
+    const dir = path.join(root, "bin", `llama.cpp-${variant}`);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, process.platform === "win32" ? "llama-server.exe" : "llama-server"), "");
+    fs.writeFileSync(path.join(dir, "install.json"), JSON.stringify({ engine: "llama.cpp", variant, release: "b1", backend: variant }));
+  }
   const assessment = {
     results: [
       { id: "llama-server:cpu", ok: true, location: "C:\\e\\cpu\\llama-server.exe", backends: ["cpu"] },
@@ -133,7 +144,7 @@ test("the tuner uses each installed llama-server variant and each attached serve
     ],
   };
   // hygiene: allow a fixture address: fetch is injected, nothing is loaded
-  const { engines, candidates } = externalSetFrom(assessment, { registry: REGISTRY, openai: ["vllm=http://h:8000/v1#m"] });
+  const { engines, candidates } = externalSetFrom(assessment, { registry: REGISTRY, openai: ["vllm=http://h:8000/v1#m"], roots: [root] });
   assert.deepEqual(Object.keys(engines).sort(), ["llama-server:cpu", "llama-server:vulkan", "openai:vllm"], "a variant that did not measure, and a server nobody attached, are not offered");
   assert.deepEqual(candidates, [
     { engine: "llama-server:cpu", gpuBackend: "cpu", gpuLayers: 0 },

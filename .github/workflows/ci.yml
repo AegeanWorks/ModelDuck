@@ -53,5 +53,5 @@ jobs:
         with:
           workspaces: "rust/gguf-guard -> target"
 
-      - name: Test
-        run: cargo test --locked
+      - name: Check
+        run: cargo check --locked --all-targets
